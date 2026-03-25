@@ -1,8 +1,14 @@
 const Task = require('../models/Task');
+const fs = require('fs');
+const path = require('path');
 
 exports.createTask = async (req, res) => {
   try {
     req.body.createdBy = req.user.id;
+
+    if (req.file) {
+      req.body.uploadTaskImage = `/uploads/tasks/${req.file.filename}`;
+    }
 
     const task = await Task.create(req.body);
 
@@ -11,6 +17,9 @@ exports.createTask = async (req, res) => {
       data: task,
     });
   } catch (error) {
+    if (req.file) {
+      fs.unlinkSync(req.file.path);
+    }
     console.error(error);
     res.status(500).json({
       success: false,
@@ -125,6 +134,18 @@ exports.updateTask = async (req, res) => {
       });
     }
 
+    if (req.file) {
+      // Delete old image if it exists
+      if (task.uploadTaskImage) {
+        const oldImagePath = path.join(__dirname, '../../', task.uploadTaskImage);
+        if (fs.existsSync(oldImagePath)) {
+          fs.unlinkSync(oldImagePath);
+        }
+      }
+      // Add new image path
+      req.body.uploadTaskImage = `/uploads/tasks/${req.file.filename}`;
+    }
+
     task = await Task.findByIdAndUpdate(req.params.id, req.body, {
       new: true,
       runValidators: true,
@@ -135,6 +156,10 @@ exports.updateTask = async (req, res) => {
       data: task,
     });
   } catch (error) {
+    // If there's an error and new image was uploaded, delete it
+    if (req.file) {
+      fs.unlinkSync(req.file.path);
+    }
     console.error(error);
     res.status(500).json({
       success: false,
@@ -159,6 +184,14 @@ exports.deleteTask = async (req, res) => {
         success: false,
         error: 'Not authorized to delete this task',
       });
+    }
+
+    // Delete associated image if it exists
+    if (task.uploadTaskImage) {
+      const imagePath = path.join(__dirname, '../../', task.uploadTaskImage);
+      if (fs.existsSync(imagePath)) {
+        fs.unlinkSync(imagePath);
+      }
     }
 
     await task.deleteOne();
@@ -209,6 +242,56 @@ exports.markAsCompleted = async (req, res) => {
       data: task,
       message: 'Task marked as completed',
     });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({
+      success: false,
+      error: 'Server Error',
+    });
+  }
+};
+
+exports.deleteTaskImage = async (req, res) => {
+  try {
+    const task = await Task.findById(req.params.id);
+
+    if (!task) {
+      return res.status(404).json({
+        success: false,
+        error: 'Task not found',
+      });
+    }
+
+    // Check if task belongs to user
+    if (task.createdBy.toString() !== req.user.id) {
+      return res.status(401).json({
+        success: false,
+        error: 'Not authorized to delete this image',
+      });
+    }
+
+    // Delete image file
+    if (task.uploadTaskImage) {
+      const imagePath = path.join(__dirname, '../../', task.uploadTaskImage);
+      if (fs.existsSync(imagePath)) {
+        fs.unlinkSync(imagePath);
+      }
+
+      // Remove image reference from task
+      task.uploadTaskImage = '';
+      await task.save();
+
+      res.status(200).json({
+        success: true,
+        message: 'Image deleted successfully',
+        data: task,
+      });
+    } else {
+      res.status(404).json({
+        success: false,
+        error: 'No image found for this task',
+      });
+    }
   } catch (error) {
     console.error(error);
     res.status(500).json({

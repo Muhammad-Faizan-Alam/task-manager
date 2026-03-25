@@ -32,6 +32,10 @@ const taskSchema = new mongoose.Schema(
       type: Date,
       required: [true, 'Please add a due date'],
     },
+    position: {
+      type: Number,
+      default: 0,
+    },
     createdBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',

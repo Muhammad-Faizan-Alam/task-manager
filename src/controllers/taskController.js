@@ -56,7 +56,8 @@ exports.getTasks = async (req, res) => {
     } else if (sortByDueDate === 'desc') {
       sort.dueDate = -1;
     } else {
-      sort.createdAt = -1;
+      // Sort by position by default (drag-and-drop order)
+      sort.position = 1;
     }
 
     const tasks = await Task.find(query)
@@ -292,6 +293,45 @@ exports.deleteTaskImage = async (req, res) => {
         error: 'No image found for this task',
       });
     }
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({
+      success: false,
+      error: 'Server Error',
+    });
+  }
+};
+
+// Update task positions (for drag-and-drop)
+exports.updateTaskPositions = async (req, res) => {
+  try {
+    const { tasks } = req.body; // Array of { id, position }
+
+    if (!Array.isArray(tasks)) {
+      return res.status(400).json({
+        success: false,
+        error: 'Tasks must be an array',
+      });
+    }
+
+    // Verify all tasks belong to the user and update in bulk
+    const bulkOps = tasks.map((item) => ({
+      updateOne: {
+        filter: {
+          _id: item.id,
+          createdBy: req.user.id, // Ensure user owns the task
+        },
+        update: { position: item.position },
+      },
+    }));
+
+    const result = await Task.bulkWrite(bulkOps);
+
+    res.status(200).json({
+      success: true,
+      data: result,
+      message: 'Task positions updated successfully',
+    });
   } catch (error) {
     console.error(error);
     res.status(500).json({

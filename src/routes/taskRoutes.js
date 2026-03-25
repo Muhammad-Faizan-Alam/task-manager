@@ -8,6 +8,7 @@ const {
   deleteTask,
   markAsCompleted,
   deleteTaskImage,
+  updateTaskPositions,
 } = require('../controllers/taskController');
 const { protect } = require('../middleware/authMiddleware');
 
@@ -26,5 +27,6 @@ router.route('/:id')
 
 router.put('/:id/complete', markAsCompleted);
 router.delete('/:id/image', deleteTaskImage);
+router.post('/reorder/positions', updateTaskPositions);
 
 module.exports = router;

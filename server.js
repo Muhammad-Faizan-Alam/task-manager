@@ -1,7 +1,10 @@
 const express = require('express');
 const dotenv = require('dotenv');
+const connectDB = require('./src/config/database');
 
 dotenv.config();
+
+connectDB();
 
 const app = require('./src/app');
 

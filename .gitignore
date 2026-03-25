@@ -3,4 +3,3 @@ node_modules/
 src/controllers
 src/middleware
 src/models
-src/config
